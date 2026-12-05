@@ -130,7 +130,8 @@ header,.side,.instructions{display:none!important}
  align-items:flex-end;justify-content:space-between;gap:12px;margin:0;padding:0;max-width:none;width:auto;min-height:0;pointer-events:none}
 .game-live .touch{display:flex}
 .touch .joystick,.touch .actions{pointer-events:auto}
-.joystick{flex:0 0 118px;width:118px;height:118px;opacity:.84;background:radial-gradient(circle at 43% 38%,#366b8aaf,#0e2545a8);box-shadow:inset 0 0 0 6px #1c3b5266,0 4px 16px #0006}
+.touch .joystick, .touch .actions button { opacity: 0.45; }
+.joystick{flex:0 0 118px;width:118px;height:118px;background:radial-gradient(circle at 43% 38%,#366b8aaf,#0e2545a8);box-shadow:inset 0 0 0 6px #1c3b5266,0 4px 16px #0006}
 .joystick-track{inset:23px}
 .joystick-knob{width:55px;height:55px;margin:-27.5px;opacity:.92}
 .joystick-label{bottom:5px}
@@ -186,6 +187,10 @@ header,.side,.instructions{display:none!important}
 .joystick-knob{box-sizing:border-box;}
 .joystick, .joystick *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 </style>
+<style>
+.view-setting{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 12px;color:#e5f5ef;font-size:14px}
+.view-setting select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid #87bab7;border-radius:8px;background:#16354a;color:white}
+</style>
 </head>
 <body><div class="shell">
 <header><div class="logo"><div class="emblem">✦</div><div><div class="kicker">PIXEL ADVENTURE</div><h1>ガオとロジ <span style="font-size:.58em;color:#87dcd9">— 無限の冒険</span></h1></div></div><div class="subtitle">ボスを倒してステージを進め、レアな必殺技を解き放とう。</div></header>
@@ -207,6 +212,16 @@ header,.side,.instructions{display:none!important}
     <div class="overlay" id="overlay"><div class="overlay-inner"><div class="overlay-top">GAO & ROJI QUEST</div><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
       <p id="overlayText">マップは上下左右に無限に広がります。敵を倒して経験値を獲得し、ステージごとのボスを倒すとステージLvが上がります。<br>ごくまれに落ちる「星のしずく」を拾うと必殺技が使えます。HPが0になるまで冒険は続きます！</p>
       <p id="homeTip" hidden>Safariの共有ボタン →「ホーム画面に追加」。追加したアイコンから開くと、アドレスバーのない画面で遊べます。</p>
+      <label class="view-setting">画角設定
+        <select id="viewScale">
+          <option value="1">1倍</option>
+          <option value="1.25">1.25倍</option>
+          <option value="1.5">1.5倍</option>
+          <option value="2" selected>2倍（標準）</option>
+          <option value="2.5">2.5倍</option>
+          <option value="3">3倍（最も広い）</option>
+        </select>
+      </label>
       <button class="start" id="startBtn" disabled>準備中…</button></div></div>
   </div>
  </div>
@@ -219,7 +234,18 @@ header,.side,.instructions{display:none!important}
 (() => {
   'use strict';
   let W = 960, H = 540;
-  const FIXED_WORLD_PIXELS_PER_CSS_PIXEL=1.25;
+  const viewSelect = document.getElementById('viewScale');
+  const viewStorageKey = 'gao-roji.viewScale';
+  try {
+    const saved = localStorage.getItem(viewStorageKey);
+    if (Array.from(viewSelect.options).some(option => option.value === saved)) {
+      viewSelect.value = saved;
+    }
+  } catch { /* Storage can be unavailable in private browsing. */ }
+  viewSelect.addEventListener('change', () => {
+    fitWorldToViewport();
+    try { localStorage.setItem(viewStorageKey, viewSelect.value); } catch {}
+  });
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   const $ = id => document.getElementById(id);
@@ -271,11 +297,18 @@ header,.side,.instructions{display:none!important}
     const scene=document.querySelector('.canvasbox');
     const rect=scene.getBoundingClientRect();
     if(rect.width < 1 || rect.height < 1)return;
-    const newW=Math.round(rect.width*FIXED_WORLD_PIXELS_PER_CSS_PIXEL);
-    const newH=Math.round(rect.height*FIXED_WORLD_PIXELS_PER_CSS_PIXEL);
-    if(newW===W && newH===H)return;
-    W=newW;H=newH;
-    canvas.width=W;canvas.height=H;
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    const scale = Number(viewSelect.value);
+    const worldWidth = width * scale;
+    const worldHeight = height * scale;
+    if (W === worldWidth && H === worldHeight &&
+        canvas.width === width && canvas.height === height) return;
+    W = worldWidth;
+    H = worldHeight;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    ctx.setTransform(1 / scale, 0, 0, 1 / scale, 0, 0);
     ctx.imageSmoothingEnabled=false;
     if(state.p){state.camX=state.p.x-W/2;state.camY=state.p.y-H/2;}
     else{state.camX=-W/2;state.camY=-H/2;}
@@ -1098,7 +1131,7 @@ header,.side,.instructions{display:none!important}
   $('specialBtn').addEventListener('pointerdown',e=>{e.preventDefault();useSpecial();});
   const kmap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right',' ':'attack',Enter:'attack'};
   document.addEventListener('keydown',e=>{
-    if(e.target.matches('input,textarea'))return;
+    if(e.target.matches('input,textarea,select'))return;
     const mapped=kmap[e.key];
     if(mapped){e.preventDefault(); if(mapped!=='attack') keyState[mapped]=true;}
     if(e.repeat)return;
