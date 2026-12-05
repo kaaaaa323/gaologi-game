@@ -219,7 +219,7 @@ header,.side,.instructions{display:none!important}
 (() => {
   'use strict';
   let W = 960, H = 540;
-  const FIXED_WORLD_PIXELS_PER_CSS_PIXEL=1;
+  const FIXED_WORLD_PIXELS_PER_CSS_PIXEL=1.25;
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   const $ = id => document.getElementById(id);
