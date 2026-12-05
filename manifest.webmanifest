@@ -1,0 +1,20 @@
+{
+  "id": "/gaologi-game/",
+  "name": "ガオとロジ — 無限の冒険",
+  "short_name": "ガオとロジ",
+  "description": "ガオとロジの全方向探索アクションRPG",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071727",
+  "theme_color": "#071727",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
