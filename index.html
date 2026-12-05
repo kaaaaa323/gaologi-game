@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="ガオとロジ"/>
 <meta name="theme-color" content="#101b2a"/>
 <title>ガオとロジ — スマホ横画面・フルスクリーン</title>
 <style>
@@ -202,6 +206,7 @@ header,.side,.instructions{display:none!important}
 <div class="touch" aria-label="スマホ用ジョイスティック"><div class="joystick" id="joystick" role="group" aria-label="移動ジョイスティック"><div class="joystick-track"></div><div class="joystick-knob" id="joystickKnob"></div><span class="joystick-label">MOVE</span></div><div class="actions"><button class="swap-btn" id="mobileSwitch" type="button">交代</button><button class="special-btn" id="specialBtn" type="button" aria-label="必殺技">必殺<br>★<span id="specialBtnCount">0</span></button><button class="attack-btn" id="attackBtn" type="button">攻撃</button></div></div>
     <div class="overlay" id="overlay"><div class="overlay-inner"><div class="overlay-top">GAO & ROJI QUEST</div><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
       <p id="overlayText">マップは上下左右に無限に広がります。敵を倒して経験値を獲得し、ステージごとのボスを倒すとステージLvが上がります。<br>ごくまれに落ちる「星のしずく」を拾うと必殺技が使えます。HPが0になるまで冒険は続きます！</p>
+      <p id="homeTip" hidden>Safariの共有ボタン →「ホーム画面に追加」。追加したアイコンから開くと、アドレスバーのない画面で遊べます。</p>
       <button class="start" id="startBtn" disabled>準備中…</button></div></div>
   </div>
  </div>
@@ -260,6 +265,9 @@ header,.side,.instructions{display:none!important}
     stage:1, stageKills:0, bossActive:false, bossSpawned:false, specialCharges:0, specialFlash:0 };
 
   function fitWorldToViewport(){
+    if (window.visualViewport) {
+      document.querySelector('.shell').style.height = window.visualViewport.height + 'px';
+    }
     const scene=document.querySelector('.canvasbox');
     const rect=scene.getBoundingClientRect();
     if(rect.width < 1 || rect.height < 1)return;
@@ -278,13 +286,21 @@ header,.side,.instructions{display:none!important}
     window.addEventListener('orientationchange',()=>{requestAnimationFrame(fitWorldToViewport);});
     if(window.visualViewport)window.visualViewport.addEventListener('resize',fitWorldToViewport);
     const fullscreenButton=$('fullscreenBtn');
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    $('homeTip').hidden = !appleMobile || standalone;
+    if (standalone) fullscreenButton.hidden = true;
     fullscreenButton.addEventListener('click',async()=>{
       const el=document.querySelector('.shell');
       try{
         if(document.fullscreenElement)await document.exitFullscreen();
         else if(el.requestFullscreen)await el.requestFullscreen();
-        else changeMessage('画面を横向きにすると広く遊べます',2.5);
-      }catch(_){changeMessage('Safariでは横画面表示をお試しください',2.5);}
+        else if (appleMobile) {
+          if (state.mode === 'playing') paused();
+          $('homeTip').hidden = false;
+        } else changeMessage('ブラウザの全画面表示をご利用ください',3);
+      }catch(_){if (appleMobile && state.mode === 'playing') paused(); else changeMessage('全画面表示に切り替えられませんでした',3);}
       fitWorldToViewport();
     });
     document.addEventListener('fullscreenchange',fitWorldToViewport);
