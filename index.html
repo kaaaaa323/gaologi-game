@@ -208,8 +208,21 @@ header,.side,.instructions{display:none!important}
 .hud-notice {top:calc(62px + var(--safe-top));bottom:auto;max-width:85%;padding:4px 10px}
 .hud-notice[hidden] {display:none}
 </style>
+<style>
+.booting .shell {visibility:hidden}
+#launch {position:fixed;inset:0;display:grid;place-items:center;background:#071727;color:#e5f5ef;font-weight:700}
+#launch {z-index:100;letter-spacing:.06em;font-size:20px}
+.launch-label {position:relative;line-height:1.4}
+.launch-dots {position:absolute;left:100%;top:0;display:flex}
+.launch-dots i {font-style:normal;animation:launch-pulse 1.05s infinite ease-in-out}
+.launch-dots i:nth-child(2) {animation-delay:.15s}
+.launch-dots i:nth-child(3) {animation-delay:.30s}
+@keyframes launch-pulse {0%,70%,100% {opacity:.25} 35% {opacity:1}}
+@media (orientation:portrait) {.launch-label {transform:rotate(90deg)}}
+@media (prefers-reduced-motion:reduce) {.launch-dots i {animation:none}}
+</style>
 </head>
-<body><div class="shell">
+<body class="booting"><div id="launch" role="status"><span class="launch-label">起動中<span class="launch-dots" aria-hidden="true"><i>・</i><i>・</i><i>・</i></span></span></div><div class="shell">
 <header><div class="logo"><div class="emblem">✦</div><div><div class="kicker">PIXEL ADVENTURE</div><h1>ガオとロジ <span style="font-size:.58em;color:#87dcd9">— 無限の冒険</span></h1></div></div><div class="subtitle">ボスを倒してステージを進め、レアな必殺技を解き放とう。</div></header>
 <div class="layout"><div class="main"><div class="playframe">
   <div class="canvasbox"><canvas id="gameCanvas" width="960" height="540" aria-label="ガオとロジの冒険ゲーム"></canvas>
@@ -459,8 +472,8 @@ header,.side,.instructions{display:none!important}
     state.effects.push({type,x,y,color,time:0,ttl:extra.ttl||.65,...extra});
   }
   function dropRareItem(m){
-    if (Math.random() < .02) state.magnets.push({x:m.x+24,y:m.y});
-    const chance=m.kind==='boss'?.12:.018;
+    if (Math.random() < .01) state.magnets.push({x:m.x+24,y:m.y});
+    const chance=m.kind==='boss' ? 0.06 : 0.009;
     if(Math.random()<chance){state.stars.push({x:m.x+rand(-15,15),y:m.y,t:0,life:100,alive:true});
       floatText(m.x,m.y-70,'★ レアアイテム！','#f3c3ff');}
   }
@@ -623,7 +636,7 @@ header,.side,.instructions{display:none!important}
     let mx=keyMag?kx/keyMag:joystick.x, my=keyMag?ky/keyMag:joystick.y;
     let mag=Math.min(1,Math.hypot(mx,my));
     p.dx=mx;p.dy=my;
-    if (!state.attack && Math.abs(mx)>.12) p.facing=Math.sign(mx);
+    if (Math.abs(mx)>.12) p.facing=Math.sign(mx);
     p.y+=my*210*dt;p.x+=mx*225*dt;
     if(mag>.02)p.walkT+=dt*Math.max(.6,mag);
     state.bestRange=Math.max(state.bestRange,Math.hypot(p.x,p.y));
@@ -639,9 +652,6 @@ header,.side,.instructions{display:none!important}
     state.camX=lerp(state.camX,p.x-W/2,follow);
     state.camY=lerp(state.camY,p.y-H*.5,follow);
     if (!state.attack && state.cooldown === 0 && (p.hero === 'gao' || !p.resting)) {
-      const range = p.hero === 'gao' ? clawRadius(state.level) : 650;
-      const target = nearestMobs(p.x,p.y,range)[0];
-      if (target) p.facing = Math.sign(target.x-p.x) || p.facing;
       attack();
     }
     if(state.attack){
@@ -1309,7 +1319,19 @@ header,.side,.instructions{display:none!important}
 
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetJoystick();});
     setupImmersiveViewport();
-    preload.then(()=>{fitWorldToViewport();syncHUD();requestAnimationFrame(loop);});
+    // Give the loading indicator one visible cycle even with cached sprites.
+    const loadingCycle = new Promise(resolve =>
+      requestAnimationFrame(() => setTimeout(resolve, 1050)));
+    Promise.all([preload, loadingCycle]).then(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        fitWorldToViewport();
+        syncHUD();
+        render();
+        document.body.classList.remove('booting');
+        $('launch').remove();
+        requestAnimationFrame(loop);
+      }));
+    });
 })();
 
 </script>
