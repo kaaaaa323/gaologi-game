@@ -1,13 +1,35 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<meta charset="UTF-8"/>
+<script>
+(() => {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const entry = new URL(location.href);
+  const key = '_gaoLaunch';
+  const token = entry.searchParams.get(key);
+  if (token) {
+    entry.searchParams.delete(key);
+    history.replaceState(history.state, '', entry.href);
+  }
+  // A bookmarked transient address must also refresh on a subsequent launch.
+  // A handoff is normally only milliseconds old. The time check also works
+  // when storage is unavailable in Safari.
+  if (token && /^\d+-[a-z0-9]+$/.test(token)) {
+    const age = Date.now() - Number(token.split('-')[0]);
+    if (age >= 0 && age < 120000) return;
+  }
+  if (navigator.onLine === false) return;
+  entry.searchParams.set(key, Date.now() + '-' + Math.random().toString(36).slice(2));
+  location.replace(entry.href);
+})();
+</script>
 <script>
 try {
   if (localStorage.getItem('gao-roji.orientation') === 'portrait')
     document.documentElement.dataset.layout = 'portrait';
 } catch {}
 </script>
-<meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -432,7 +454,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
   function changeMessage(text, duration=2.3) {state.msg=text; state.msgTime=duration; $('notice').textContent=text; $('notice').hidden=false;}
   function reset(){
     state.mode='playing';
-    state.p={x:0,y:0,hero:'gao',facing:1,aimX:1,aimY:0,hp:7,mp:100,resting:false,dx:0,dy:0,walkT:0};
+    state.p={x:0,y:0,hero:'gao',facing:1,hp:7,mp:100,resting:false,dx:0,dy:0,walkT:0};
     state.mobs=[];state.shots=[];state.enemyShots=[];state.effects=[];state.particles=[];state.floats=[];state.crystals=[];state.hearts=[];state.stars=[];state.magnets=[];
     state.t=0;state.spawn=1;state.kills=0;state.got=0;state.score=0;state.xp=0;state.level=1;state.levelFlash=0;
     state.threat=1;state.bestRange=0;state.zone=1;state.bestZone=1;state.stage=1;state.stageKills=0;
@@ -593,20 +615,18 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     for(const m of state.mobs){
       if(m.dead||hitSet.has(m.id))continue;
       const d=dist(m,p);
-      const forward=(m.x-p.x)*p.aimX+(m.y-p.y)*p.aimY;
-      if(d<radius+m.r*.30 && (allAround || forward>=d*Math.cos((lv>=3?85:65)*Math.PI/180)-m.r*.3)){
-        hitSet.add(m.id);hitMob(m,damage+(second?1:0),(m.x-p.x)/(d||1),(m.y-p.y)/(d||1));
+      if(d<radius+m.r*.30&&(allAround||(m.x-p.x)*p.facing>-(lv>=3?65:32))&&Math.abs(m.y-p.y)<radius){
+        hitSet.add(m.id);hitMob(m,damage+(second?1:0),p.facing,(m.y-p.y)/(d||1));
         if(lv>=3){m.burn=Math.max(m.burn||0,lv>=5?3:1.5);m.burnTick=.5;}
       }
     }
     const colors=['#ffcf68','#ffe8b2','#ff9538','#ffad62','#ff6e32','#fff1a6'];
-    const reach=lv>=4?72:62;
-    const slashX=p.x+p.aimX*reach;
-    const slashY=p.y-42+p.aimY*reach;
+    const slashX=p.x+p.facing*(lv>=4?72:62);
+    const slashY=p.y-42;
     addEffect('gaoImpact',slashX,slashY,colors[idx],
       {radius:24+lv*4,ttl:.29,lvl:lv,facing:p.facing});
     addEffect('claw',slashX,slashY,colors[idx],
-      {radius:52+lv*7,ttl:.25+lv*.015,lvl:lv,angle:Math.atan2(p.aimY,p.aimX),slashes:lv>=6?4:lv>=4?3:lv>=2?2:1});
+      {radius:52+lv*7,ttl:.25+lv*.015,lvl:lv,facing:p.facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1});
     if(lv>=3){
       addEffect('gaoBurst',slashX+p.facing*8,slashY,colors[idx],
         {radius:38+lv*6,ttl:lv>=5?.52:.42,lvl:lv,facing:p.facing,second});
@@ -618,7 +638,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     const count=10+lv*5;
     for(let k=0;k<count;k++){
       const c=lv>=5?(k%3?'#ff7a2e':'#ffe39f'):lv>=3?(k%3?'#ff9840':'#ffe29b'):'#ffcb77';
-      splash(slashX+rand(-25,25),slashY+rand(-24,24),c,.65+lv*.07,.95+lv*.03);
+      splash(p.x+p.facing*rand(26,100),p.y-42+rand(-24,24),c,.65+lv*.07,.95+lv*.03);
     }
     state.shake=Math.max(state.shake,.08+lv*.016);
   }
@@ -684,7 +704,6 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     let mx=keyMag?kx/keyMag:joystick.x, my=keyMag?ky/keyMag:joystick.y;
     let mag=Math.min(1,Math.hypot(mx,my));
     p.dx=mx;p.dy=my;
-    if(mag>.02){p.aimX=mx/mag;p.aimY=my/mag;}
     if (Math.abs(mx)>.12) p.facing=Math.sign(mx);
     p.y+=my*210*dt;p.x+=mx*225*dt;
     if(mag>.02)p.walkT+=dt*Math.max(.6,mag);
@@ -953,7 +972,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       const strength=Math.sin(Math.PI*clamp(a.time/.27,0,1));
       if(strength<=0)return;
       ctx.save();
-      ctx.translate(p.x+p.aimX*32,p.y-48+p.aimY*32);ctx.rotate(Math.atan2(p.aimY,p.aimX));
+      ctx.translate(p.x+p.facing*32,p.y-48);
       ctx.globalAlpha=.58*strength;
       ctx.shadowColor=lv>=6?'#fff1a8':'#ff9e42';ctx.shadowBlur=6+lv*2.5;
       ctx.fillStyle=lv>=6?'#fff2a5':lv>=4?'#ffc069':'#ffb55a';
@@ -1102,8 +1121,9 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
         ctx.beginPath();ctx.arc(0,0,radius*.78,0,Math.PI*2);ctx.stroke();
       }
     }else if(e.type==='claw'){
+      const facing=e.facing||1;
       const lv=Math.min(6,e.lvl||1);
-      ctx.save();ctx.rotate(e.angle);
+      ctx.save();ctx.scale(facing,1);
       for(let k=0;k<(e.slashes||1);k++){
         const r=(e.radius||55)+k*14-progress*10;
         const start=-1.28+k*.16-progress*.05;
