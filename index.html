@@ -261,7 +261,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
 @media (prefers-reduced-motion:reduce) {.launch-dots i {animation:none}}
 </style>
 </head>
-<body class="booting"><div id="launch" role="status"><span class="launch-label">起動中<span class="launch-dots" aria-hidden="true"><i>・</i><i>・</i><i>・</i></span></span></div><div class="shell">
+<body class="booting"><div id="launch" role="status"><span class="launch-label"><span id="launchText">起動中</span><span class="launch-dots" aria-hidden="true"><i>・</i><i>・</i><i>・</i></span></span></div><div class="shell">
 <header><div class="logo"><div class="emblem">✦</div><div><div class="kicker">PIXEL ADVENTURE</div><h1>ガオとロジ <span style="font-size:.58em;color:#87dcd9">— 無限の冒険</span></h1></div></div><div class="subtitle">ボスを倒してステージを進め、レアな必殺技を解き放とう。</div></header>
 <div class="layout"><div class="main"><div class="playframe">
   <div class="canvasbox"><canvas id="gameCanvas" width="960" height="540" aria-label="ガオとロジの冒険ゲーム"></canvas>
@@ -950,6 +950,44 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     }
   }
 
+  function drawLevelAura(p,tier,gao){
+    const t=state.t;
+    const color=gao?'#ffbc51':tier>=3?'#bba4ff':'#70e8ff';
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.strokeStyle=color;
+    ctx.shadowColor=color;
+    ctx.shadowBlur=4;
+    if(tier>=2){
+      for(let i=0;i<tier+1;i++){
+        const phase=t*(gao?.29:.19)+i/(tier+1);
+        const rise=phase%1;
+        const x=(i%2?1:-1)*(22+5*Math.sin(phase*4+i));
+        ctx.globalAlpha=.8*Math.sin(Math.PI*rise);
+        drawSpark(x,-5-rise*55,gao?1.9:2.8,color,phase);
+      }
+    }
+    if(tier>=3){
+      ctx.globalAlpha=.7;
+      for(let i=0;i<(tier>=4?3:2);i++){
+        const angle=t*(gao?1.7:1.15)+i*2.35;
+        ctx.lineWidth=gao&&tier>=4?2.8:1.6;
+        ctx.beginPath();
+        ctx.ellipse(0,-14-i*13,33+i*2,9,Math.sin(t+i)*.22,angle,angle+2.2);
+        ctx.stroke();
+      }
+    }
+    if(tier===5){
+      ctx.globalAlpha=.85;ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.ellipse(0,1,36,9,0,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<6;i++){
+        const a=t*.65+i*Math.PI/3;
+        drawSpark(Math.cos(a)*36,1+Math.sin(a)*9,gao?2:3,color,a);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawHero(p){
     ctx.save();
     if(state.invulnerable>0 && Math.floor(state.t*13)%2===0)ctx.globalAlpha=.52;
@@ -971,12 +1009,18 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       fw=256;fh=256;frame=0;scale=heroScale.attack;anchorX=p.hero==='gao'?118:105;anchorY=p.hero==='gao'?237:246;
     }
     ctx.fillStyle='rgba(14,41,43,.27)';ctx.beginPath();ctx.ellipse(p.x,p.y+4,27,7,0,0,Math.PI*2);ctx.fill();
+    const auraTier=p===state.p?Math.min(5,Math.floor(state.level/5)):0;
+    if(auraTier)drawLevelAura(p,auraTier,p.hero==='gao');
     if(sheet){
       ctx.translate(p.x,p.y+(!moving && !state.attack?Math.sin(state.t*3.1)*1.4:0));
       ctx.scale(p.facing,1);
       ctx.imageSmoothingEnabled=true;
       ctx.imageSmoothingQuality='high';
       const scaleW=fw*scale,scaleH=fh*scale;
+      if(auraTier){
+        ctx.shadowColor=p.hero==='gao'?'#ffc456':auraTier>=3?'#bf99ff':'#74eaff';
+        ctx.shadowBlur=3+auraTier;
+      }
       ctx.drawImage(sheet,frame*fw,0,fw,fh,-anchorX*scale,-anchorY*scale,scaleW,scaleH);
     }
     ctx.restore();
@@ -1389,6 +1433,40 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
   window.addEventListener('pagehide',resetJoystick);
 
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetJoystick();});
+  // Use the published game's scripts and styles as its release signature.
+  function releaseSignature(doc){
+    let hash=2166136261;
+    for(const el of doc.querySelectorAll('script,style')){
+      const source=el.textContent;
+      for(let i=0;i<source.length;i++)hash=Math.imul(hash^source.charCodeAt(i),16777619);
+    }
+    return (hash>>>0).toString(16);
+  }
+  const signature=releaseSignature(document);
+  const versionKey='gao-roji.lastReadyRelease';
+  try{
+    const last=localStorage.getItem(versionKey);
+    if(last && last!==signature)$('launchText').textContent='アップデート中';
+  }catch{}
+  let checking=false;
+  async function checkResumedMenu(){
+    if(checking || document.hidden || !['menu','lose'].includes(state.mode) ||
+       document.body.classList.contains('booting') || !/^https?:$/.test(location.protocol))return;
+    checking=true;
+    const url=new URL(location.href);
+    url.searchParams.set('_gaoLaunch',Date.now()+'-'+Math.random().toString(36).slice(2));
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+      if(!response.ok)return;
+      const latest=new DOMParser().parseFromString(await response.text(),'text/html');
+      if(latest.querySelector('#gameCanvas') && releaseSignature(latest)!==signature &&
+         !document.hidden && ['menu','lose'].includes(state.mode))location.replace(url.href);
+    }catch{}finally{clearTimeout(timeout);checking=false;}
+  }
+  document.addEventListener('visibilitychange',checkResumedMenu);
+  window.addEventListener('pageshow',event=>{if(event.persisted)checkResumedMenu();});
     setupImmersiveViewport();
     // Give the loading indicator one visible cycle even with cached sprites.
     const loadingCycle = new Promise(resolve =>
@@ -1399,6 +1477,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
         syncHUD();
         render();
         document.body.classList.remove('booting');
+        if(assetsReady){try{localStorage.setItem(versionKey,signature);}catch{}}
         $('launch').remove();
         requestAnimationFrame(loop);
       }));
