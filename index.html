@@ -608,6 +608,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     syncHUD();
   }
   function clawRadius(lv) { return lv>=6?225:lv>=4?165:lv>=3?146:112; }
+  const pawHeight=17;
   function applyClaw(a,second=false){
     const p=state.p,lv=Math.min(6,a.lvl),idx=skillIndex(lv);
     const radius=clawRadius(lv);
@@ -616,28 +617,33 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     for(const m of state.mobs){
       if(m.dead||hitSet.has(m.id))continue;
       const forward=(m.x-p.x)*p.facing;
-      const offset=Math.abs(m.y-p.y);
-      const hitWidth=Math.min(16,m.r*.45);
-      if(forward>offset && forward<=radius+m.r*.30 && offset<=hitWidth){
+      const bob=m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2;
+      const bodyOffset=m.kind==='boss'?32:m.kind==='bat'?21:18;
+      const verticalGap=Math.abs((m.y+bob-bodyOffset)-(p.y-pawHeight));
+      if(forward>0 && forward<=radius+m.r*.30 && verticalGap<=m.r){
         hitSet.add(m.id);hitMob(m,damage+(second?1:0),p.facing,0);
         if(lv>=3){m.burn=Math.max(m.burn||0,lv>=5?3:1.5);m.burnTick=.5;}
       }
     }
     const colors=['#ffcf68','#ffe8b2','#ff9538','#ffad62','#ff6e32','#fff1a6'];
     const slashX=p.x+p.facing*(lv>=4?72:62);
-    const slashY=p.y-42;
+    const slashY=p.y-pawHeight;
     addEffect('gaoImpact',slashX,slashY,colors[idx],
       {radius:24+lv*4,ttl:.29,lvl:lv,facing:p.facing});
-    addEffect('claw',p.x,slashY,colors[idx],
-      {radius,ttl:.25+lv*.015,lvl:lv,facing:p.facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1});
+    addEffect('claw',slashX,slashY,colors[idx],
+      {radius:52+lv*7,ttl:.25+lv*.015,lvl:lv,facing:p.facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1});
     if(lv>=3){
       addEffect('gaoBurst',slashX+p.facing*8,slashY,colors[idx],
         {radius:38+lv*6,ttl:lv>=5?.52:.42,lvl:lv,facing:p.facing,second});
     }
+    if(lv>=4 && !second){
+      addEffect('gaoWave',p.x,slashY,colors[idx],
+        {radius:65+lv*12,ttl:.47,lvl:lv});
+    }
     const count=10+lv*5;
     for(let k=0;k<count;k++){
       const c=lv>=5?(k%3?'#ff7a2e':'#ffe39f'):lv>=3?(k%3?'#ff9840':'#ffe29b'):'#ffcb77';
-      splash(p.x+p.facing*rand(26,100),p.y-42+rand(-24,24),c,.65+lv*.07,.95+lv*.03);
+      splash(p.x+p.facing*rand(26,100),slashY+rand(-12,12),c,.65+lv*.07,.95+lv*.03);
     }
     state.shake=Math.max(state.shake,.08+lv*.016);
   }
@@ -971,7 +977,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       const strength=Math.sin(Math.PI*clamp(a.time/.27,0,1));
       if(strength<=0)return;
       ctx.save();
-      ctx.translate(p.x+p.facing*32,p.y-48);
+      ctx.translate(p.x+p.facing*32,p.y-pawHeight);
       ctx.globalAlpha=.58*strength;
       ctx.shadowColor=lv>=6?'#fff1a8':'#ff9e42';ctx.shadowBlur=6+lv*2.5;
       ctx.fillStyle=lv>=6?'#fff2a5':lv>=4?'#ffc069':'#ffb55a';
@@ -1107,18 +1113,38 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       }
       if(lv===6)drawSpark(0,0,12*(1-progress*.4),'#fff6c5',e.time*4);
       ctx.restore();
-    }else if(e.type==='claw'){
-      ctx.scale(e.facing,1);
-      const reach=e.radius*(.78+.22*Math.min(1,progress*4));
-      for(let k=0;k<e.slashes;k++){
-        const y=(k-(e.slashes-1)/2)*6;
-        ctx.strokeStyle=k%2?'#fff2cb':e.color;
-        ctx.lineWidth=4;
-        ctx.beginPath();
-        ctx.moveTo(16+progress*19,y+3);
-        ctx.quadraticCurveTo(reach*.55,y-2,reach-k*4,y);
-        ctx.stroke();
+    }else if(e.type==='gaoWave'){
+      // Lv4以上の薄い衝撃波。範囲は広がるが斬撃の形は追加しない。
+      const lv=Math.min(6,e.lvl||4);
+      const radius=(e.radius||100)*(.45+progress*.65);
+      ctx.globalAlpha=alpha*(lv>=6?.60:.42);
+      ctx.shadowBlur=lv>=5?10:5;
+      ctx.lineWidth=lv>=5?3.2:2.3;
+      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+      if(lv===6){
+        ctx.strokeStyle='#ffe5a3';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.arc(0,0,radius*.78,0,Math.PI*2);ctx.stroke();
       }
+    }else if(e.type==='claw'){
+      const facing=e.facing||1;
+      const lv=Math.min(6,e.lvl||1);
+      ctx.save();ctx.scale(facing,1);
+      for(let k=0;k<(e.slashes||1);k++){
+        const r=(e.radius||55)+k*14-progress*10;
+        const end=1.1+k*.04+progress*.06;
+        const start=-end;
+        ctx.strokeStyle=k%2&&lv>=4?'#fff1c5':e.color;
+        ctx.lineWidth=lv>=5?7-k*.6:6-k*.5;
+        ctx.beginPath();ctx.arc(0,0,r,start,end);ctx.stroke();
+        ctx.strokeStyle='#fff7d8';ctx.lineWidth=2.2;
+        ctx.beginPath();ctx.arc(0,0,r-3,start+.02,end-.04);ctx.stroke();
+      }
+      if(lv>=5){
+        ctx.globalAlpha=.55*alpha;
+        drawSpark(34,-8,7+lv*.55,'#ffe9aa',-.45);
+        drawSpark(58,8,5+lv*.45,'#ff8f35',.2);
+      }
+      ctx.restore();
     }else if(e.type==='gaoBurst'){
       const lv=Math.min(6,e.lvl||3);
       ctx.save();ctx.scale(e.facing||1,1);
