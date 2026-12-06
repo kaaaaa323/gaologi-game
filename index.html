@@ -535,7 +535,9 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     if(boss){state.bossActive=true;state.bossSpawned=true;}
   }
   function addEffect(type,x,y,color,extra={}){
-    state.effects.push({type,x,y,color,time:0,ttl:extra.ttl||.65,...extra});
+    const effect={type,x,y,color,time:0,ttl:extra.ttl||.65,...extra};
+    state.effects.push(effect);
+    return effect;
   }
   function dropRareItem(m){
     if (m.kind==='boss' || state.kills%5===0) {
@@ -607,31 +609,47 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     state.cooldown=p.hero==='gao'?Math.max(.36,.58-state.level*.018):Math.max(.42,.72-state.level*.02);
     syncHUD();
   }
-  function clawRadius(lv) { return lv>=6?225:lv>=4?165:lv>=3?146:112; }
   const pawHeight=17;
+  function clawArc(e,k){
+    const progress=e.time/e.ttl;
+    return {radius:e.radius+k*14-progress*10, angle:1.1+k*.04+progress*.06};
+  }
+  function checkClawHits(e){
+    const arc=clawArc(e,e.slashes-1);
+    const tipX=arc.radius*Math.cos(arc.angle);
+    const tipY=arc.radius*Math.sin(arc.angle);
+    const span=tipX-e.pawX;
+    for(const m of state.mobs){
+      if(m.dead || e.hitIds.has(m.id))continue;
+      // Local coordinates point forward for both left and right swings.
+      const x=(m.x-e.x)*e.facing;
+      const bob=m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2;
+      const centerHeight=m.kind==='boss'?32:m.kind==='bat'?21:18;
+      const y=Math.abs(m.y+bob-centerHeight-e.y);
+      if(x+m.r<e.pawX || x-m.r>arc.radius || y>tipY+m.r)continue;
+      // The swept area is a triangle from the paw plus the curved outer cap.
+      const insideTriangle=x>=e.pawX && x<=tipX && y*span<=(x-e.pawX)*tipY;
+      const touchesCap=Math.atan2(y,x)<=arc.angle && Math.hypot(x,y)<=arc.radius+m.r;
+      const t=clamp(((x-e.pawX)*span+y*tipY)/(span*span+tipY*tipY),0,1);
+      const edgeDistance=Math.hypot(x-e.pawX-t*span,y-t*tipY);
+      if(!insideTriangle && !touchesCap && edgeDistance>m.r)continue;
+      e.hitIds.add(m.id);
+      hitMob(m,e.damage,e.facing,0);
+      if(e.lvl>=3){m.burn=Math.max(m.burn||0,e.lvl>=5?3:1.5);m.burnTick=.5;}
+    }
+  }
   function applyClaw(a,second=false){
     const p=state.p,lv=Math.min(6,a.lvl),idx=skillIndex(lv);
-    const radius=clawRadius(lv);
-    const damage=2+Math.floor((a.lvl-1)/2)+(lv===6?2:0);
-    const hitSet=new Set();
-    for(const m of state.mobs){
-      if(m.dead||hitSet.has(m.id))continue;
-      const forward=(m.x-p.x)*p.facing;
-      const bob=m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2;
-      const bodyOffset=m.kind==='boss'?32:m.kind==='bat'?21:18;
-      const verticalGap=Math.abs((m.y+bob-bodyOffset)-(p.y-pawHeight));
-      if(forward>0 && forward<=radius+m.r*.30 && verticalGap<=m.r){
-        hitSet.add(m.id);hitMob(m,damage+(second?1:0),p.facing,0);
-        if(lv>=3){m.burn=Math.max(m.burn||0,lv>=5?3:1.5);m.burnTick=.5;}
-      }
-    }
+    const damage=2+Math.floor((a.lvl-1)/2)+(lv===6?2:0)+(second?1:0);
     const colors=['#ffcf68','#ffe8b2','#ff9538','#ffad62','#ff6e32','#fff1a6'];
     const slashX=p.x+p.facing*(lv>=4?72:62);
     const slashY=p.y-pawHeight;
     addEffect('gaoImpact',slashX,slashY,colors[idx],
       {radius:24+lv*4,ttl:.29,lvl:lv,facing:p.facing});
-    addEffect('claw',slashX,slashY,colors[idx],
-      {radius:52+lv*7,ttl:.25+lv*.015,lvl:lv,facing:p.facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1});
+    const claw=addEffect('claw',slashX,slashY,colors[idx],
+      {radius:52+lv*7,ttl:.25+lv*.015,lvl:lv,facing:p.facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1,
+       pawX:28-(slashX-p.x)*p.facing,damage,hitIds:new Set()});
+    checkClawHits(claw);
     if(lv>=3){
       addEffect('gaoBurst',slashX+p.facing*8,slashY,colors[idx],
         {radius:38+lv*6,ttl:lv>=5?.52:.42,lvl:lv,facing:p.facing,second});
@@ -848,7 +866,10 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       }
     }
     state.stars=state.stars.filter(star=>star.alive&&star.life>0&&dist(star,p)<1700);
-    for(const effect of state.effects)effect.time+=dt;
+    for(const effect of state.effects){
+      effect.time+=dt;
+      if(effect.type==='claw' && effect.time<effect.ttl)checkClawHits(effect);
+    }
     state.effects=state.effects.filter(effect=>effect.time<effect.ttl);
     for(const particle of state.particles){particle.x+=particle.vx*dt;particle.y+=particle.vy*dt;particle.vy+=dt*70;particle.life-=dt;}
     state.particles=state.particles.filter(particle=>particle.life>0);
@@ -1130,8 +1151,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       const lv=Math.min(6,e.lvl||1);
       ctx.save();ctx.scale(facing,1);
       for(let k=0;k<(e.slashes||1);k++){
-        const r=(e.radius||55)+k*14-progress*10;
-        const end=1.1+k*.04+progress*.06;
+        const {radius:r,angle:end}=clawArc(e,k);
         const start=-end;
         ctx.strokeStyle=k%2&&lv>=4?'#fff1c5':e.color;
         ctx.lineWidth=lv>=5?7-k*.6:6-k*.5;
