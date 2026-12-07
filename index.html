@@ -338,8 +338,8 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
   const zoneName=z=>ZONE_NAMES[(z-1)%ZONE_NAMES.length];
   const maxRange=()=>Math.floor(state.bestRange/10);
   const SKILLS={
-    gao:['クイッククロー','ダブルクロー','フレイムクロー','スピンクロー','五連・炎舞','太陽の獣爪','金閃の長爪','赤金の追い爪','白金の衝撃爪'],
-    roji:['蒼の魔弾','追尾する魔弾','三連スターショット','雷の連鎖','貫通の光槍','星屑ノヴァ','彗星の貫通弾','双星の連鎖','星座の結界']
+    gao:['クイッククロー','ダブルクロー','フレイムクロー','スピンクロー','五連・炎舞','太陽の獣爪','金閃の三連爪','赤金の広域三連爪','白金の衝撃爪'],
+    roji:['蒼の魔弾','追尾する魔弾','三連スターショット','雷の連鎖','貫通の光槍','星屑ノヴァ','双星の連鎖弾','連鎖ノヴァ','大彗星の連鎖']
   };
   const ENEMY_NAMES={normal:'スライム',bat:'コウモリ',mushroom:'毒キノコ',golem:'ゴーレム',boss:'ステージボス'};
   const stageGoal=()=>10+Math.floor((state.stage-1)*3);
@@ -352,7 +352,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     img.onerror = () => { console.error('Cannot load sprite',src); resolve(); };
     img.src = src;
   }))).then(() => {
-    assetsReady = Object.keys(sprites).length === 4;
+    assetsReady = Boolean(sprites.gaoAttack && sprites.gaoWalk);
     $('startBtn').disabled = !assetsReady;
     $('startBtn').textContent = assetsReady ? '冒険をはじめる' : '画像を読み込めません';
   });
@@ -460,7 +460,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     state.threat=1;state.bestRange=0;state.zone=1;state.bestZone=1;state.stage=1;state.stageKills=0;
     state.bossActive=false;state.bossSpawned=false;state.specialCharges=0;state.specialFlash=0;
     state.camX=-W/2;state.camY=-H*.5;
-    state.cooldown=0;state.attack=null;state.shake=0;state.invulnerable=0;state.nextId=1;
+    state.cooldown=0;state.rojiShots=0;state.attack=null;state.shake=0;state.invulnerable=0;state.nextId=1;
     Object.keys(keyState).forEach(k=>keyState[k]=false);resetJoystick();
     spawnMob('normal');spawnMob('bat');
     state.msgTime=0; $('notice').hidden=true;
@@ -489,7 +489,8 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     $('heroName').textContent = !p || p.hero==='gao' ? 'ガオ' : 'ロジ';
     $('heroJob').textContent = !p || p.hero==='gao' ? '爪で近くの敵を攻撃' : '魔法で遠くの敵を攻撃';
     const targetPortrait = !p || p.hero==='gao' ? spritePaths.gaoWalk : spritePaths.rojiWalk;
-    if($('heroIcon').src !== targetPortrait) $('heroIcon').src = targetPortrait;
+    $('heroIcon').hidden = !targetPortrait;
+    if(targetPortrait && $('heroIcon').src !== targetPortrait) $('heroIcon').src = targetPortrait;
     $('switchBtn').textContent = (!p || p.hero==='gao') ? 'ロジに交代' : 'ガオに交代';
     const hero=p?.hero||'gao';
     const skill=SKILLS[hero][skillIndex(state.level)];
@@ -681,7 +682,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       p.mp-=18;
       p.resting=p.mp<18;
     }
-    state.attack={hero:p.hero,time:0,fired:false,second:false,lvl:state.level};
+    state.attack={hero:p.hero,time:0,fired:false,second:false,lvl:state.level,facing:p.facing};
     state.cooldown=p.hero==='gao'?Math.max(.36,.58-state.level*.018):Math.max(.42,.72-state.level*.02);
     syncHUD();
   }
@@ -714,12 +715,12 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       if(e.lvl>=3){m.burn=Math.max(m.burn||0,e.lvl>=5?3:1.5);m.burnTick=.5;}
     }
   }
-  function applyClaw(a,second=false){
+  function applyClaw(a,second=false,third=false){
     const p=state.p,lv=Math.min(6,a.lvl),idx=skillIndex(lv);
-    const damage=2+Math.floor((a.lvl-1)/2)+(lv===6?2:0)+(second?1:0);
+    const damage=2+Math.floor((a.lvl-1)/2)+(lv===6?2:0)+(second?1:0)+(third && a.lvl>=40?10:0);
     const colors=['#ffcf68','#ffe8b2','#ff9538','#ffad62','#ff6e32','#fff1a6'];
     const enhanced=a.lvl>=30, retrace=second && a.lvl>=35;
-    const facing=retrace?a.clawFacing:p.facing;
+    const facing=enhanced?a.facing:p.facing;
     const slashX=retrace?a.clawX:p.x+facing*(lv>=4?72:62);
     const slashY=retrace?a.clawY:p.y-pawHeight;
     if(!second){a.clawFacing=facing;a.clawX=slashX;a.clawY=slashY;}
@@ -729,10 +730,12 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       {enhanced,retrace,radius:52+lv*7+(enhanced?42:0),ttl:.25+lv*.015,lvl:lv,facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1,
        pawX:28-(lv>=4?72:62),damage,hitIds:new Set()});
     checkClawHits(claw);
-    if(second && a.lvl>=40){
-      const tip=clawArc(claw,claw.slashes-1).radius;
-      addEffect('platinum',slashX+facing*tip,slashY,'#fff2cf',
-        {ttl:.30,facing,length:150,damage,hitIds:new Set()});
+    if(enhanced){
+      const giant=third && a.lvl>=40;
+      addEffect('platinum',p.x+facing*25,p.y-pawHeight,giant?'#fff3c0':'#ffac60',
+        {ttl:.39,facing,length:giant?425:a.lvl>=35?330:235,
+         halfHeight:giant?53:a.lvl>=35?35:19,giant,damage:damage,
+         hitIds:claw.hitIds});
     }
     if(lv>=3){
       addEffect('gaoBurst',slashX+facing*8,slashY,colors[idx],
@@ -749,6 +752,12 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     }
     state.shake=Math.max(state.shake,.08+lv*.016);
   }
+  function magicBurst(target,radius,damage){
+    addEffect('nova',target.x,target.y-22,'#b4e8ff',{radius,ttl:.55});
+    for(const mob of nearestMobs(target.x,target.y,radius)){
+      if(mob!==target)hitMob(mob,damage,0,0);
+    }
+  }
   function releaseAttack(a){
     const p=state.p,lv=Math.min(6,a.lvl);
     if(a.hero==='gao'){applyClaw(a);return;}
@@ -756,13 +765,15 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     let target=candidates[0];
     const dx=target?target.x-p.x:p.facing*250,dy=target?target.y-p.y:0;
     const angle=Math.atan2(dy,dx);
-    const count=lv>=6?6:lv>=3?3:1;
+    const enhanced=a.lvl>=30;
+    const giant=a.lvl>=40 && ++state.rojiShots%3===0;
+    const count=enhanced?1:lv>=6?6:lv>=3?3:1;
     for(let i=0;i<count;i++){
       const spread=(i-(count-1)/2)*(lv>=6?.34:.22);
       const heading=angle+spread, speed=410+lv*20;
       state.shots.push({x:p.x+p.facing*32,y:p.y-48,vx:Math.cos(heading)*speed,vy:Math.sin(heading)*speed,
-        t:0,angle:heading,lvl:a.lvl,damage:2+Math.floor((a.lvl-1)/2),spin:rand(0,6),pierce:a.lvl>=30?3:lv>=5?2:0,
-        homing:lv===2,chain:lv===4,boom:lv===6,hitIds:[]});
+        t:0,angle:heading,lvl:a.lvl,damage:(2+Math.floor((a.lvl-1)/2))*(giant?3:enhanced?2:1),spin:rand(0,6),pierce:enhanced?0:lv>=5?2:0,
+        homing:enhanced||lv===2,chain:lv===4,boom:!enhanced&&lv===6,giant,hitIds:[]});
     }
     addEffect(lv>=4?'ring':'spark',p.x+p.facing*47,p.y-48,'#80e9ff',{radius:25+lv*10,ttl:.65});
     for(let i=0;i<14+lv*5;i++)splash(p.x+p.facing*48,p.y-51,i%3?'#6de9ff':'#fff2bb',.7+lv*.06,.75);
@@ -834,7 +845,10 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       const a=state.attack;a.time+=dt;
       if(!a.fired&&a.time>=(a.hero==='gao'?.24:.30)){a.fired=true;releaseAttack(a);}
       if(a.hero==='gao'&&!a.second&&a.lvl>=2&&a.time>=.43){a.second=true;applyClaw(a,true);}
-      if(a.time>.62)state.attack=null;
+      if(a.hero==='gao' && a.lvl>=30 && !a.third && a.time>=.61){
+        a.third=true;applyClaw(a,true,true);
+      }
+      if(a.time>(a.hero==='gao' && a.lvl>=30?.80:.62))state.attack=null;
     }
     // Stage boss is the ONLY event that advances stage level.
     if(!state.bossSpawned&&state.stageKills>=stageGoal()){
@@ -890,12 +904,21 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;sh.t+=dt;
       if(state.particles.length<120)for(let i=0;i<2;i++)splash(sh.x,sh.y,i?'#55dfff':'#d5faff',.4,.15);
       for(const m of state.mobs){
-        if(!sh.dead&&!m.dead&&!sh.hitIds.includes(m.id)&&Math.hypot(sh.x-m.x,sh.y-(m.y-22))<m.r+18){
+        if(!sh.dead&&!m.dead&&!sh.hitIds.includes(m.id)&&Math.hypot(sh.x-m.x,sh.y-(m.y-22))<m.r+(sh.giant?33:18)){
           sh.hitIds.push(m.id);hitMob(m,sh.damage||2,sh.vx/450,sh.vy/450);
-          if(sh.lvl>=35 && sh.hitIds.length===1){
-            const target=nearestMobs(m.x,m.y,190).find(o=>o.id!==m.id);
-            if(target)addEffect('starLink',m.x,m.y-22,'#c3acff',
-              {ttl:.16,target,damage:sh.damage,constellation:sh.lvl>=40});
+          if(sh.lvl>=30){
+            if(sh.giant)magicBurst(m,132,sh.damage*.55);
+            let target=m;
+            const visited=new Set([m.id]);
+            for(let jump=0;jump<2;jump++){
+              const next=nearestMobs(target.x,target.y,190).find(o=>!visited.has(o.id));
+              if(!next)break;
+              addEffect('chain',target.x,target.y-22,'#b5edff',{x2:next.x,y2:next.y-22,ttl:.35});
+              visited.add(next.id);
+              hitMob(next,sh.damage*(jump===0?.7:.5),0,0);
+              target=next;
+            }
+            if(sh.lvl>=35 && !sh.giant)magicBurst(target,86,sh.damage*.45);
           }
           if(sh.chain){
             const target=state.mobs.find(o=>!o.dead&&o.id!==m.id&&Math.hypot(o.x-m.x,o.y-m.y)<160);
@@ -974,8 +997,8 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
           const x=(m.x-effect.x)*effect.facing;
           const y=m.y+(m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2)
             -(m.kind==='boss'?32:m.kind==='bat'?21:18)-effect.y;
-          if(Math.hypot(x-clamp(x,from,to),Math.max(0,Math.abs(y)-16))<=m.r+3){
-            effect.hitIds.add(m.id);hitMob(m,effect.damage,effect.facing,0);
+          if(Math.hypot(x-clamp(x,from,to),Math.max(0,Math.abs(y)-effect.halfHeight))<=m.r+3){
+            effect.hitIds.add(m.id);hitMob(m,effect.damage,effect.facing*(effect.giant?2.5:1),0);
           }
         }
       }
@@ -1213,6 +1236,17 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
         ctx.shadowBlur=3+auraTier;
       }
       ctx.drawImage(sheet,frame*fw,0,fw,fh,-anchorX*scale,-anchorY*scale,scaleW,scaleH);
+    }else if(p.hero==='roji'){
+      ctx.translate(p.x,p.y);
+      ctx.scale(p.facing,1);
+      ctx.fillStyle='#6655ad';
+      ctx.beginPath();ctx.moveTo(-19,0);ctx.lineTo(-12,-38);
+      ctx.lineTo(12,-38);ctx.lineTo(19,0);ctx.fill();
+      ctx.fillStyle='#d7f3ff';
+      ctx.beginPath();ctx.arc(0,-43,13,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#a6d9f8';ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(21,-4);ctx.lineTo(30,-49);ctx.stroke();
+      drawSpark(30,-51,8,'#a6eaff',0);
     }
     ctx.restore();
     if(auraTier)drawLevelAura(p,auraTier,p.hero==='gao',true);
@@ -1347,9 +1381,14 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     ctx.shadowBlur=16;ctx.shadowColor=e.color;ctx.strokeStyle=e.color;
     if(e.type==='platinum'){
       ctx.translate(e.facing*e.length*progress,0);
-      ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();
-      ctx.moveTo(0,-16);ctx.lineTo(0,16);ctx.stroke();
-      drawSpark(0,0,9,'#fff',0);
+      ctx.scale(e.facing,1);
+      for(let i=0;i<3;i++){
+        ctx.lineWidth=e.giant?7:4;
+        ctx.beginPath();
+        ctx.ellipse(-i*14,0,24+i*5,e.halfHeight,0,-1.15,1.15);
+        ctx.stroke();
+      }
+      drawSpark(23,0,e.giant?17:8,'#fff',0);
     }else if(e.type==='starLink'){
       const x=(e.target.x-e.x)*progress,y=(e.target.y-22-e.y)*progress;
       ctx.globalAlpha=1;ctx.lineWidth=2;ctx.beginPath();
@@ -1489,7 +1528,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
   function drawHeart(h){const x=h.x,y=h.y-10+Math.sin(h.t*4)*3;ctx.font='30px system-ui';ctx.textAlign='center';ctx.fillStyle='#ff8e9d';ctx.fillText('♥',x,y);ctx.textAlign='left';}
   function drawShot(s){
     const lv=Math.min(6,s.lvl||1);
-    const scale=1+(lv-1)*.16;
+    const scale=(1+(lv-1)*.16)*(s.giant?1.7:1);
     ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
     ctx.scale(scale,scale);ctx.shadowBlur=13+lv*3;ctx.shadowColor=lv>=5?'#a8aeff':'#58ddff';
     if(s.lvl>=30){
