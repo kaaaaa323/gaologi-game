@@ -558,6 +558,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     state.floats.push({x,y,value,color,life:.78});
   }
   let xpAudio, soundOutput, pickupSound, levelSound;
+  const scheduledPickupSounds = new Map();
   function makeChime(encoded, spacing){
     const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
     const pcm=new DataView(bytes.buffer);
@@ -581,15 +582,15 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     }catch{}
   }
   let magnetGain;
-  function magnetPickupSound(){
+  function magnetPickupSound(isLast){
     if(!pickupSound || xpAudio.state!=='running')return;
-    if(!magnetGain){
+    if(!isLast && !magnetGain){
       magnetGain=xpAudio.createGain();
       magnetGain.connect(soundOutput);
     }
     const source=xpAudio.createBufferSource();
     source.buffer=pickupSound.buffer;
-    source.connect(magnetGain);
+    source.connect(isLast ? soundOutput : magnetGain);
     source.onended=()=>source.disconnect();
     source.start();
   }
@@ -601,6 +602,16 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     setTimeout(()=>gain.disconnect(),30);
     magnetGain=null;
   }
+  function cancelPendingPickupSounds(){
+    if(!pickupSound)return;
+    const now=xpAudio.currentTime;
+    for(const [source, start] of scheduledPickupSounds){
+      if(start<=now)continue;
+      source.stop(now);
+      scheduledPickupSounds.delete(source);
+    }
+    pickupSound.next=now;
+  }
   function playChimes(sound,count){
     if(!sound || xpAudio.state!=='running' || !count)return;
     const start=Math.max(xpAudio.currentTime,sound.next);
@@ -609,8 +620,13 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       const source=xpAudio.createBufferSource();
       source.buffer=sound.buffer;
       source.connect(soundOutput);
-      source.onended=()=>source.disconnect();
-      source.start(start+i*spacing);
+      const playAt=start+i*spacing;
+      if(sound===pickupSound)scheduledPickupSounds.set(source,playAt);
+      source.onended=()=>{
+        scheduledPickupSounds.delete(source);
+        source.disconnect();
+      };
+      source.start(playAt);
     }
     sound.next=start+count*spacing;
   }
@@ -927,11 +943,13 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       state.score += 50;
       return false;
     });
-    if(magnetPickups){
-      magnetPickupSound();
-      if(!state.crystals.some(c=>c.attracted))finishMagnetSound();
-    }
+    const finishedMagnetPickup = magnetPickups>0 && !state.crystals.some(c=>c.attracted);
+    if(magnetPickups)magnetPickupSound(finishedMagnetPickup);
     if (collectedXp) earnXp(collectedXp,pickups);
+    if(finishedMagnetPickup){
+      finishMagnetSound();
+      cancelPendingPickupSounds();
+    }
     for(const h of state.hearts){h.t+=dt;if(dist(p,h)<40){h.dead=true;p.hp=Math.min(state.maxHp,p.hp+2);
       floatText(p.x,p.y-80,'＋2 HP','#ff9c9f');}}
     state.hearts=state.hearts.filter(h=>!h.dead&&dist(h,p)<1600);
