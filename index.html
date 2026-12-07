@@ -279,7 +279,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
 
 
 <div class="touch" aria-label="スマホ用ジョイスティック"><div class="joystick" id="joystick" role="group" aria-label="移動ジョイスティック"><div class="joystick-track"></div><div class="joystick-knob" id="joystickKnob"></div><span class="joystick-label">MOVE</span></div><div class="actions"><button class="swap-btn" id="mobileSwitch" type="button">交代</button><button class="special-btn" id="specialBtn" type="button" aria-label="必殺技">必殺<br>★<span id="specialBtnCount">0</span></button></div></div>
-    <div class="overlay" id="overlay"><div class="overlay-inner"><span class="game-version">Ver：1.0.0.0</span><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
+    <div class="overlay" id="overlay"><div class="overlay-inner"><span class="game-version">Ver：1.0.0.1</span><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
       <p id="overlayText">画面をドラッグして移動。通常攻撃は自動。必殺技はボタンで発動。</p>
       <p id="homeTip" hidden>Safariの共有ボタン →「ホーム画面に追加」。追加したアイコンから開くと、アドレスバーのない画面で遊べます。</p>
       <fieldset class="view-setting" id="orientationChoice"><legend>画面の向き</legend><div class="scale-options">
@@ -733,10 +733,9 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     checkClawHits(claw);
     if(enhanced){
       const giant=third && a.lvl>=40;
-      addEffect('platinum',p.x+facing*25,p.y-pawHeight,giant?'#fff3c0':'#ffac60',
-        {ttl:.39,facing,length:giant?425:a.lvl>=35?330:235,
-         halfHeight:giant?53:a.lvl>=35?35:19,giant,damage:damage,
-         hitIds:claw.hitIds});
+      addEffect('clawShockwave',p.x,p.y-pawHeight,giant?'#fff3c0':'#ffac60',
+        {ttl:giant?.56:.47,radius:giant?500:a.lvl>=35?390:300,
+         width:giant?30:a.lvl>=35?24:18,giant,damage,hitIds:claw.hitIds});
     }
     if(lv>=3){
       addEffect('gaoBurst',slashX+facing*8,slashY,colors[idx],
@@ -767,14 +766,16 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     const dx=target?target.x-p.x:p.facing*250,dy=target?target.y-p.y:0;
     const angle=Math.atan2(dy,dx);
     const enhanced=a.lvl>=30;
-    const giant=a.lvl>=40 && ++state.rojiShots%3===0;
-    const count=enhanced?1:lv>=6?6:lv>=3?3:1;
+    const giantCast=a.lvl>=40 && ++state.rojiShots%3===0;
+    const count=lv>=6?6:lv>=3?3:1;
     for(let i=0;i<count;i++){
+      const linked=enhanced && i===Math.floor((count-1)/2);
+      const giant=linked && giantCast;
       const spread=(i-(count-1)/2)*(lv>=6?.34:.22);
       const heading=angle+spread, speed=410+lv*20;
       state.shots.push({x:p.x+p.facing*32,y:p.y-48,vx:Math.cos(heading)*speed,vy:Math.sin(heading)*speed,
-        t:0,angle:heading,lvl:a.lvl,damage:(2+Math.floor((a.lvl-1)/2))*(giant?3:enhanced?2:1),spin:rand(0,6),pierce:enhanced?0:lv>=5?2:0,
-        homing:enhanced||lv===2,chain:lv===4,boom:!enhanced&&lv===6,giant,hitIds:[]});
+        t:0,angle:heading,lvl:a.lvl,damage:(2+Math.floor((a.lvl-1)/2))*(giant?3:linked?2:1),spin:rand(0,6),pierce:lv>=5?2:0,
+        homing:linked||lv===2,chain:lv===4,boom:lv===6,linked,giant,hitIds:[]});
     }
     addEffect(lv>=4?'ring':'spark',p.x+p.facing*47,p.y-48,'#80e9ff',{radius:25+lv*10,ttl:.65});
     for(let i=0;i<14+lv*5;i++)splash(p.x+p.facing*48,p.y-51,i%3?'#6de9ff':'#fff2bb',.7+lv*.06,.75);
@@ -907,7 +908,8 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       for(const m of state.mobs){
         if(!sh.dead&&!m.dead&&!sh.hitIds.includes(m.id)&&Math.hypot(sh.x-m.x,sh.y-(m.y-22))<m.r+(sh.giant?33:18)){
           sh.hitIds.push(m.id);hitMob(m,sh.damage||2,sh.vx/450,sh.vy/450);
-          if(sh.lvl>=30){
+          const firstLinkedHit=sh.linked && sh.hitIds.length===1;
+          if(firstLinkedHit){
             if(sh.giant)magicBurst(m,132,sh.damage*.55);
             let target=m;
             const visited=new Set([m.id]);
@@ -926,7 +928,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
             if(target){hitMob(target,Math.max(1,sh.damage-1),0,0);
               addEffect('chain',m.x,m.y-22,'#b5edff',{x2:target.x,y2:target.y-22,ttl:.35});}
           }
-          if(sh.boom){
+          if(sh.boom && !(sh.giant && firstLinkedHit)){
             addEffect('nova',sh.x,sh.y,'#b4e8ff',{radius:115,ttl:.72});
             for(const o of state.mobs){if(!o.dead&&o.id!==m.id&&Math.hypot(o.x-sh.x,o.y-sh.y)<114)hitMob(o,Math.max(2,sh.damage-2),0,0);}
           }
@@ -990,17 +992,20 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     for(const effect of state.effects){
       const previous=effect.time;
       effect.time+=dt;
-      if(effect.type==='platinum'){
-        const from=effect.length*previous/effect.ttl;
-        const to=effect.length*Math.min(1,effect.time/effect.ttl);
+      if(effect.type==='clawShockwave'){
+        const from=effect.radius*previous/effect.ttl;
+        const to=effect.radius*Math.min(1,effect.time/effect.ttl);
         for(const m of state.mobs){
           if(m.dead || effect.hitIds.has(m.id))continue;
-          const x=(m.x-effect.x)*effect.facing;
+          const x=m.x-effect.x;
           const y=m.y+(m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2)
             -(m.kind==='boss'?32:m.kind==='bat'?21:18)-effect.y;
-          if(Math.hypot(x-clamp(x,from,to),Math.max(0,Math.abs(y)-effect.halfHeight))<=m.r+3){
-            effect.hitIds.add(m.id);hitMob(m,effect.damage,effect.facing*(effect.giant?2.5:1),0);
-          }
+          const distance=Math.hypot(x,y);
+          const padding=m.r+effect.width/2;
+          if(distance+padding<from || distance-padding>to)continue;
+          effect.hitIds.add(m.id);
+          const push=(effect.giant?2.5:1)/Math.max(1,distance);
+          hitMob(m,effect.damage,x*push,y*push);
         }
       }
       if(effect.type==='starLink' && effect.time>=effect.ttl){
@@ -1380,16 +1385,15 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     const progress=e.time/e.ttl,alpha=Math.max(0,1-progress);
     ctx.save();ctx.globalAlpha=alpha;ctx.translate(e.x,e.y);
     ctx.shadowBlur=16;ctx.shadowColor=e.color;ctx.strokeStyle=e.color;
-    if(e.type==='platinum'){
-      ctx.translate(e.facing*e.length*progress,0);
-      ctx.scale(e.facing,1);
-      for(let i=0;i<3;i++){
-        ctx.lineWidth=e.giant?7:4;
-        ctx.beginPath();
-        ctx.ellipse(-i*14,0,24+i*5,e.halfHeight,0,-1.15,1.15);
-        ctx.stroke();
-      }
-      drawSpark(23,0,e.giant?17:8,'#fff',0);
+    if(e.type==='clawShockwave'){
+      const radius=e.radius*progress;
+      ctx.globalAlpha=Math.min(1,alpha*2.2);
+      ctx.lineWidth=e.width;
+      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='#fff8d7';ctx.lineWidth=e.giant?5:3;
+      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle=e.color;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(0,0,Math.max(0,radius-e.width),0,Math.PI*2);ctx.stroke();
     }else if(e.type==='starLink'){
       const x=(e.target.x-e.x)*progress,y=(e.target.y-22-e.y)*progress;
       ctx.globalAlpha=1;ctx.lineWidth=2;ctx.beginPath();
