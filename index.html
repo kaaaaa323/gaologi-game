@@ -279,7 +279,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
 
 
 <div class="touch" aria-label="スマホ用ジョイスティック"><div class="joystick" id="joystick" role="group" aria-label="移動ジョイスティック"><div class="joystick-track"></div><div class="joystick-knob" id="joystickKnob"></div><span class="joystick-label">MOVE</span></div><div class="actions"><button class="swap-btn" id="mobileSwitch" type="button">交代</button><button class="special-btn" id="specialBtn" type="button" aria-label="必殺技">必殺<br>★<span id="specialBtnCount">0</span></button></div></div>
-    <div class="overlay" id="overlay"><div class="overlay-inner"><span class="game-version">Ver：1.0.0.1</span><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
+    <div class="overlay" id="overlay"><div class="overlay-inner"><span class="game-version">Ver：1.0.0.2</span><h2 id="overlayTitle">果てなき森を生き抜こう！</h2>
       <p id="overlayText">画面をドラッグして移動。通常攻撃は自動。必殺技はボタンで発動。</p>
       <p id="homeTip" hidden>Safariの共有ボタン →「ホーム画面に追加」。追加したアイコンから開くと、アドレスバーのない画面で遊べます。</p>
       <fieldset class="view-setting" id="orientationChoice"><legend>画面の向き</legend><div class="scale-options">
@@ -461,7 +461,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
     state.threat=1;state.bestRange=0;state.zone=1;state.bestZone=1;state.stage=1;state.stageKills=0;
     state.bossActive=false;state.bossSpawned=false;state.specialCharges=0;state.specialFlash=0;
     state.camX=-W/2;state.camY=-H*.5;
-    state.cooldown=0;state.rojiShots=0;state.attack=null;state.shake=0;state.invulnerable=0;state.nextId=1;
+    state.cooldown=0;state.gaoClawCount=0;state.rojiShots=0;state.attack=null;state.shake=0;state.invulnerable=0;state.nextId=1;
     Object.keys(keyState).forEach(k=>keyState[k]=false);resetJoystick();
     spawnMob('normal');spawnMob('bat');
     state.msgTime=0; $('notice').hidden=true;
@@ -731,7 +731,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       {enhanced,retrace,radius:52+lv*7+(enhanced?42:0),ttl:.25+lv*.015,lvl:lv,facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1,
        pawX:28-(lv>=4?72:62),damage,hitIds:new Set()});
     checkClawHits(claw);
-    if(enhanced){
+    if(enhanced && ++state.gaoClawCount%10===0){
       const giant=third && a.lvl>=40;
       addEffect('clawShockwave',p.x,p.y-pawHeight,giant?'#fff3c0':'#ffac60',
         {ttl:giant?.56:.47,radius:giant?500:a.lvl>=35?390:300,
@@ -741,7 +741,7 @@ html[data-layout="portrait"] .status {grid-template-columns:minmax(0,1.1fr) minm
       addEffect('gaoBurst',slashX+facing*8,slashY,colors[idx],
         {radius:38+lv*6,ttl:lv>=5?.52:.42,lvl:lv,facing,second});
     }
-    if(lv>=4 && !second){
+    if(!enhanced && lv>=4 && !second){
       addEffect('gaoWave',p.x,slashY,colors[idx],
         {radius:65+lv*12,ttl:.47,lvl:lv});
     }
