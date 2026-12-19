@@ -347,7 +347,7 @@ body.game-live .hud-notice{pointer-events:none}
 
 
 <div class="touch" aria-label="スマホ用ジョイスティック"><div class="joystick" id="joystick" role="group" aria-label="移動ジョイスティック"><div class="joystick-track"></div><div class="joystick-knob" id="joystickKnob"></div><span class="joystick-label">MOVE</span></div><div class="actions"><button class="swap-btn" id="mobileSwitch" type="button">交代</button><button class="special-btn" id="specialBtn" type="button" aria-label="必殺技">必殺<br>★<span id="specialBtnCount">0</span></button></div></div>
-    <div class="overlay" id="overlay"><div class="game-panel"><div class="overlay-inner"><div class="panel-top"><span class="chapter">✦　果てなき森</span><span class="game-version">Ver：2.1.0.0</span></div><h2 id="overlayTitle"><span class="gao">ガオ</span><small>と</small><span class="roji">ロジ</span><b id="dimension">3D</b></h2>
+    <div class="overlay" id="overlay"><div class="game-panel"><div class="overlay-inner"><div class="panel-top"><span class="chapter">✦　果てなき森</span><span class="game-version">Ver：2.1.0.1</span></div><h2 id="overlayTitle"><span class="gao">ガオ</span><small>と</small><span class="roji">ロジ</span><b id="dimension">3D</b></h2>
       <p id="overlayText"><span class="phone">ドラッグで移動　／　通常攻撃は自動</span><span class="pc">移動 WASD・矢印　 交代 C　 必殺技 X<br>通常攻撃は自動　 一時停止 P</span></p>
       <p id="homeTip" hidden>Safariの共有ボタン →「ホーム画面に追加」。追加したアイコンから開くと、アドレスバーのない画面で遊べます。</p>
       <fieldset class="view-setting" id="orientationChoice"><legend>画面の向き</legend><div class="scale-options">
@@ -560,7 +560,7 @@ body.game-live .hud-notice{pointer-events:none}
     events3={};
     finishMagnetSound();
     state.mode='playing';
-    state.p={x:0,y:0,hero:'gao',facing:1,hp:7,mp:100,resting:false,dx:0,dy:0,walkT:0};
+    state.p={x:0,y:0,hero:'gao',facing:1,aimX:1,aimY:0,hp:7,mp:100,resting:false,dx:0,dy:0,walkT:0};
     state.mobs=[];state.shots=[];state.enemyShots=[];state.effects=[];state.particles=[];state.floats=[];state.crystals=[];state.hearts=[];state.stars=[];state.magnets=[];
     state.t=0;state.spawn=1;state.kills=0;state.got=0;state.score=0;state.xp=0;state.level=1;state.levelFlash=0;
     state.threat=1;state.bestRange=0;state.zone=1;state.bestZone=1;state.stage=1;state.stageKills=0;
@@ -804,11 +804,13 @@ body.game-live .hud-notice{pointer-events:none}
     const span=tipX-e.pawX;
     for(const m of state.mobs){
       if(m.dead || e.hitIds.has(m.id))continue;
-      // Local coordinates point forward for both left and right swings.
-      const x=(m.x-e.x)*e.facing;
+      // Project each target onto the axes captured when this slash started.
+      const dx=m.x-e.x;
       const bob=m.kind==='bat'?Math.sin(m.phase*2)*10:Math.sin(m.phase)*2;
       const centerHeight=m.kind==='boss'?32:m.kind==='bat'?21:18;
-      const y=Math.abs(m.y+bob-centerHeight-e.y);
+      const dy=m.y+bob-centerHeight-e.y;
+      const x=dx*e.dirX+dy*e.dirY;
+      const y=Math.abs(dy*e.dirX-dx*e.dirY);
       if(x+m.r<e.pawX || x-m.r>arc.radius || y>tipY+m.r)continue;
       // The swept area is a triangle from the paw plus the curved outer cap.
       const insideTriangle=x>=e.pawX && x<=tipX && y*span<=(x-e.pawX)*tipY;
@@ -817,7 +819,7 @@ body.game-live .hud-notice{pointer-events:none}
       const edgeDistance=Math.hypot(x-e.pawX-t*span,y-t*tipY);
       if(!insideTriangle && !touchesCap && edgeDistance>m.r)continue;
       e.hitIds.add(m.id);
-      hitMob(m,e.damage,e.facing,0);
+      hitMob(m,e.damage,e.dirX,e.dirY);
       if(e.lvl>=3){m.burn=Math.max(m.burn||0,e.lvl>=5?3:1.5);m.burnTick=.5;}
     }
   }
@@ -827,13 +829,19 @@ body.game-live .hud-notice{pointer-events:none}
     const colors=['#ffcf68','#ffe8b2','#ff9538','#ffad62','#ff6e32','#fff1a6'];
     const enhanced=a.lvl>=30, retrace=second && a.lvl>=35;
     const facing=enhanced?a.facing:p.facing;
-    const slashX=retrace?a.clawX:p.x+facing*(lv>=4?72:62);
-    const slashY=retrace?a.clawY:p.y-pawHeight;
+    const dirX=mode3?p.aimX:facing;
+    const dirY=mode3?p.aimY:0;
+    const reach=lv>=4?72:62;
+    // Preserve the high-level return stroke when still attacking along the same line.
+    const reuse=retrace && (!mode3 || a.firstX*dirX+a.firstY*dirY>.9999);
+    const slashX=reuse?a.clawX:p.x+dirX*reach;
+    const slashY=reuse?a.clawY:p.y-pawHeight+dirY*reach;
+    if(!second){a.firstX=dirX;a.firstY=dirY;}
     if(!second){a.clawFacing=facing;a.clawX=slashX;a.clawY=slashY;}
     addEffect('gaoImpact',slashX,slashY,colors[idx],
       {radius:24+lv*4,ttl:.29,lvl:lv,facing});
     const claw=addEffect('claw',slashX,slashY,retrace?'#ff7637':colors[idx],
-      {enhanced,retrace,radius:52+lv*7+(enhanced?42:0),ttl:.25+lv*.015,lvl:lv,facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1,
+      {enhanced,retrace,dirX,dirY,radius:52+lv*7+(enhanced?42:0),ttl:.25+lv*.015,lvl:lv,facing,slashes:lv>=6?4:lv>=4?3:lv>=2?2:1,
        pawX:28-(lv>=4?72:62),damage,hitIds:new Set()});
     note3('claw');checkClawHits(claw);
     if(enhanced && ++state.gaoClawCount%10===0){
@@ -843,17 +851,20 @@ body.game-live .hud-notice{pointer-events:none}
          width:giant?30:a.lvl>=35?24:18,giant,damage,hitIds:claw.hitIds});
     }
     if(lv>=3){
-      addEffect('gaoBurst',slashX+facing*8,slashY,colors[idx],
+      addEffect('gaoBurst',slashX+dirX*8,slashY+dirY*8,colors[idx],
         {radius:38+lv*6,ttl:lv>=5?.52:.42,lvl:lv,facing,second});
     }
     if(!enhanced && lv>=4 && !second){
-      addEffect('gaoWave',p.x,slashY,colors[idx],
+      addEffect('gaoWave',p.x,p.y-pawHeight,colors[idx],
         {radius:65+lv*12,ttl:.47,lvl:lv});
     }
     const count=10+lv*5;
     for(let k=0;k<count;k++){
       const c=lv>=5?(k%3?'#ff7a2e':'#ffe39f'):lv>=3?(k%3?'#ff9840':'#ffe29b'):'#ffcb77';
-      splash(p.x+p.facing*rand(26,100),slashY+rand(-12,12),c,.65+lv*.07,.95+lv*.03);
+      const forward=rand(26,100),side=rand(-12,12);
+      const px=mode3?p.x+dirX*forward-dirY*side:p.x+p.facing*forward;
+      const py=mode3?p.y-pawHeight+dirY*forward+dirX*side:slashY+side;
+      splash(px,py,c,.65+lv*.07,.95+lv*.03);
     }
     state.shake=Math.max(state.shake,.08+lv*.016);
   }
@@ -931,7 +942,14 @@ body.game-live .hud-notice{pointer-events:none}
     let mag=Math.min(1,Math.hypot(mx,my));
     p.dx=mx;p.dy=my;
     if (Math.abs(mx)>.12) p.facing=Math.sign(mx);
-    p.y+=my*210*dt;p.x+=mx*225*dt;
+    // Use world velocity so diagonal swings follow the actual travel angle.
+    const vx=mx*225, vy=my*210;
+    if(mode3 && mag>.03){
+      const speed=Math.hypot(vx,vy);
+      p.aimX=vx/speed;
+      p.aimY=vy/speed;
+    }
+    p.y+=vy*dt;p.x+=vx*dt;
     if(mag>.02)p.walkT+=dt*Math.max(.6,mag);
     state.bestRange=Math.max(state.bestRange,Math.hypot(p.x,p.y));
     const nextZone=zoneAt(p.x,p.y);
@@ -2134,7 +2152,7 @@ body.game-live .hud-notice{pointer-events:none}
       for(const e of state.effects){
         const k=e.time/e.ttl,r=e.radius||30,y=e.y+22,x=e.x,c=e.color;
         if(e.type==='claw'){
-          push(x,24,e.y+pawHeight,0,e.facing<0?pi:0);
+          push(x,24,e.y+pawHeight,0,-Math.atan2(e.dirY,e.dirX));
           for(let j=0;j<e.slashes;j++){
             const arc=clawArc(e,j),offset=j*2;
             let prev;
@@ -2262,9 +2280,7 @@ body.game-live .hud-notice{pointer-events:none}
         for(const o of state.mobs)if(Math.abs(o.x-aimX)<fieldW&&Math.abs(o.y-aimZ)<fieldH*1.4)mob(o,p);
         const moving=Math.hypot(p.dx,p.dy)>.03;
         const desired=moving?Math.atan2(p.dx,p.dy):p.facing*.91;
-        const atk=state.attack;
-        const face=atk&&atk.lvl>=30?atk.facing:p.facing;
-        const front=p.hero==='gao'&&atk?face*1.33:desired;
+        const front=p.hero==='gao'?Math.atan2(p.aimX,p.aimY):desired;
         heading+=Math.atan2(sin(front-heading),cos(front-heading))*(1-Math.exp(-19*Math.min(.12,Math.max(.001,t-prevT))));
         flash=state.invulnerable>0&&Math.floor(t*12)%2===0;
         hero(p.x,p.y,p.hero==='gao',heading,t,moving,p.walkT,state.attack);flash=false;
