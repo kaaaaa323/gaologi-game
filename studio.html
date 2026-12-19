@@ -1,0 +1,26 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ガオとロジ ｜ モーションスタジオ</title>
+<style>
+:root{--ink:#193648;--accent:#c05026;--soft:#ffedcf;--line:#d6dedc;font:15px system-ui,'Noto Sans CJK JP',sans-serif;color:var(--ink);background:#eff3ee}
+*{box-sizing:border-box}body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh;overflow:hidden;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header,footer,.line,nav{display:flex;align-items:center;gap:14px}header{background:#fffdf6;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 4%}
+h1{font-size:17px;margin:0;font-weight:850;letter-spacing:.07em}small{display:block;font-size:10px;letter-spacing:.22em;color:#4a777c;font-weight:750}
+button,select,a{font:inherit;color:inherit;font-size:14px;text-decoration:none;cursor:pointer;background:#fffdf6;border:1px solid #bccdcc;padding:8px 15px;border-radius:12px;font-weight:700}
+button:active{transform:translateY(1px)}button:hover,a:hover{border-color:var(--accent)}button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+nav{gap:6px}nav button{min-width:88px;border-radius:24px}#roji{--soft:#def4fa;--accent:#176387}
+main{min-height:0;position:relative;overflow:hidden}#stage{display:block;touch-action:none;cursor:grab;width:100%;height:100%}#stage:active{cursor:grabbing}
+#label{position:absolute;pointer-events:none;top:6%;left:4%}#label b{font-size:clamp(20px,3vw,34px);letter-spacing:.08em}#label span{display:block;color:var(--accent);font-weight:800;font-size:12px;letter-spacing:.1em}
+#cam{position:absolute;bottom:4%;right:4%;background:#fffef4db;display:flex;align-items:center;gap:6px;border-radius:15px;padding:4px 8px;font-size:12px}
+#cam input{width:96px}#cam button{font-size:12px;padding:6px 10px}footer{background:#fffdf6;flex-wrap:wrap;padding:14px 4% max(16px,env(safe-area-inset-bottom));box-shadow:0 -1px 0 #274b4d26;justify-content:center}
+#time{font-variant-numeric:tabular-nums;font-size:12px;min-width:92px;text-align:right}.line{width:100%}#progress{flex:1;width:96px}input{accent-color:var(--accent);cursor:pointer}
+#play{background:var(--ink);color:white;min-width:96px}label{font-size:13px;display:flex;align-items:center;gap:4px;font-weight:700}input[type=checkbox]{width:17px;height:17px}#clip{min-width:205px}#wait{position:absolute;inset:0;display:grid;place-items:center;background:#fffceb;z-index:4;padding:16px;text-align:center}#wait[hidden]{display:none}
+@media(max-width:650px),(max-height:530px){header{padding:6px 3%}small{font-size:8px}h1{font-size:13px}nav button{min-width:58px}nav,footer,.line{gap:6px}button,select,a{padding:7px 8px;font-size:12px}#game{font-size:11px}footer{padding:6px 2% max(7px,env(safe-area-inset-bottom))}#play{min-width:72px}label{font-size:12px}#clip{min-width:auto;max-width:164px}#cam input{width:64px}#tip{display:none}#cam{right:2%}}
+@media(max-height:530px){#cam{flex-direction:column}#label b{font-size:17px}#label span{font-size:10px}#label{left:2%}}
+.capture{display:block;padding:0}.capture header,.capture footer,.capture #label,.capture #cam{display:none}.capture main{height:100%}
+</style><body>
+<header><h1><small>GAO &amp; ROJI</small>モーションスタジオ</h1><nav><button id="gao" aria-pressed="true">ガオ</button><button id="roji" aria-pressed="false">ロジ</button></nav><a id="game" href="./index.html">ゲームへ ↗</a></header>
+<main><canvas id="stage"></canvas><div id="label"><span id="kind"></span><b id="which"></b></div><div id="cam"><span id="tip">ドラッグで回転</span><input id="zoom" type="range" min=".58" max="2.4" step=".01" value="1" aria-label="ズーム"><button id="reset">視点リセット</button></div><div id="wait">ガオとロジを読み込んでいます…</div></main>
+<footer><div class="line"><button id="play">Ⅱ 一時停止</button><input id="progress" type="range" min="0" max="1" step=".001" value="0" aria-label="再生位置"><span id="time"></span></div>
+<select id="clip" aria-label="モーション"></select><select id="speed" aria-label="再生速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+<label><input type="checkbox" id="loop" checked>ループ</label><label><input type="checkbox" id="fx" checked>演出</label><label id="extra"><input type="checkbox" id="shock">衝撃波を試す</label></footer>
+<script src="three.min.js?v=2.1.0.0"></script><script src="GLTFLoader.js?v=2.1.0.0"></script><script src="actors.js?v=2.1.0.0"></script><script src="effects.js?v=2.1.0.0"></script><script src="studio.js?v=2.1.0.0"></script>
+</body></html>
