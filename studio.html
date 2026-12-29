@@ -17,7 +17,7 @@ main{min-height:0;position:relative;overflow:hidden}#stage{display:block;touch-a
 @media(max-height:530px){#cam{flex-direction:column}#label b{font-size:17px}#label span{font-size:10px}#label{left:2%}}
 .capture{display:block;padding:0}.capture header,.capture footer,.capture #label,.capture #cam{display:none}.capture main{height:100%}
 </style><body>
-<header><h1><small>GAO &amp; ROJI</small>モーションスタジオ</h1><nav><button id="gao" aria-pressed="true">ガオ</button><button id="roji" aria-pressed="false">ロジ</button></nav><a id="game" href="./index.html">ゲームへ ↗</a></header>
+<header><h1><small>GAO &amp; ROJI</small>モーションスタジオ</h1><nav><button id="gao" aria-pressed="true">ガオ</button><button id="roji" aria-pressed="false">ロジ</button></nav><a id="game" href="./game.html">ゲームへ ↗</a></header>
 <main><canvas id="stage"></canvas><div id="label"><span id="kind"></span><b id="which"></b></div><div id="cam"><span id="tip">ドラッグで回転</span><input id="zoom" type="range" min=".58" max="2.4" step=".01" value="1" aria-label="ズーム"><button id="reset">視点リセット</button></div><div id="wait">ガオとロジを読み込んでいます…</div></main>
 <footer><div class="line"><button id="play">Ⅱ 一時停止</button><input id="progress" type="range" min="0" max="1" step=".001" value="0" aria-label="再生位置"><span id="time"></span></div>
 <select id="clip" aria-label="モーション"></select><select id="speed" aria-label="再生速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>

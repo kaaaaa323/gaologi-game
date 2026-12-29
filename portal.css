@@ -1,0 +1,46 @@
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:#113936 url(./forest.svg) center/cover no-repeat;color:#fff8db;font:700 16px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;text-align:center;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{width:min(100%,760px);min-width:0;text-shadow:0 2px 5px #0b3836}
+.brand{display:flex;align-items:center;justify-content:center;gap:14px;font:bold 14px sans-serif;letter-spacing:.28em;color:#ffe6a1}
+.brand:before,.brand:after{content:"";width:44px;height:1px;background:currentColor}
+h1{margin:10px 0;font-size:clamp(48px,min(14vw,11vh),98px);line-height:1.24;font-weight:1000;letter-spacing:-.045em;text-shadow:0 5px #123d37,0 9px 14px #10373099}
+h1 span{color:#ff882f;-webkit-text-stroke:.07em #fff5d2;paint-order:stroke fill}
+h1 span:last-child{color:#198798}
+small{font-size:.58em;margin:0 .12em}
+p{margin:14px 0 0;font-size:clamp(16px,2vw,21px);letter-spacing:.09em}
+.pair{display:flex;justify-content:center;margin:0 auto 22px}
+i{width:min(45%,29vh,250px);aspect-ratio:1;background:url(./images/gaoWalk.png) left center/800% 100% no-repeat;filter:drop-shadow(0 9px 4px #12312866)}
+i+i{background-image:url(./images/rojiWalk.png);transform:scaleX(-1);margin-left:-4%}
+nav{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+a,section{background:#fffae6;color:#253f40;text-shadow:none;border:3px solid #f6d89a;border-radius:24px;box-shadow:0 6px #aa713a,0 14px 24px #092c3090}
+a{display:flex;align-items:center;gap:clamp(10px,2vw,20px);text-align:left;text-decoration:none;padding:22px;font-size:clamp(18px,2.2vw,24px);--accent:#be5015;--tint:#ffe5bb}
+nav a+a{--accent:#126b76;--tint:#d1eeea;border-color:#a8e0d7;background:#f1fff9;box-shadow:0 6px #39787b,0 14px 24px #092c3090}
+svg{width:clamp(52px,6vw,74px);fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;background:var(--tint);border-radius:50%;padding:10px}
+b{display:flex;align-items:center;gap:8px;font:800 12px sans-serif;letter-spacing:.15em;color:var(--accent);margin-bottom:5px;min-height:21px}
+em{background:var(--tint);font:700 11px sans-serif;letter-spacing:.04em;border-radius:12px;padding:3px 8px}
+nav a:after{content:"";width:10px;height:10px;border-top:3px solid var(--accent);border-right:3px solid var(--accent);transform:rotate(45deg);margin-left:auto}
+a:hover{transform:translateY(-3px)}
+a:focus-visible{outline:4px solid #ffdc71;outline-offset:7px}
+.preview{max-width:540px}
+.preview h1{font-size:46px}
+section{text-align:left;padding:22px 7%;font-weight:500;line-height:1.75;margin:24px auto}
+h2{font-size:1.1em;margin:0}
+h3{margin:14px 0 2px;color:#ad4917;font-size:1em}
+h3+h3{color:#116e77}
+h3:last-child{color:#6d5482}
+.preview a{width:fit-content;margin:auto;padding:10px 24px;font-size:16px}
+@media(max-width:680px) and (orientation:portrait),(max-width:549px){
+nav{grid-template-columns:1fr;max-width:390px;margin:auto;gap:16px}
+a{padding:15px;gap:15px}
+.pair{margin:14px auto 22px}
+}
+@media(max-height:530px) and (orientation:landscape){
+body{padding-block:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom))}
+h1{font-size:42px;margin:4px}
+p{margin:4px 0;font-size:15px}
+.pair{margin:0 auto 10px}
+.brand{font-size:11px}
+nav{gap:12px}
+a{padding:10px 14px;font-size:17px}
+svg{width:46px}
+}
