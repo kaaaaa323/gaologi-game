@@ -371,7 +371,7 @@ body.game-live .hud-notice{pointer-events:none}
   </div>
  </div>
  <aside class="side"><section class="panel"><h3>ADVENTURE / 探索記録</h3><div class="questline"><span>現在地</span><b id="coords">東0m / 北0m</b></div><div class="questline"><span>最遠探索距離</span><b id="questText">0 m</b></div><div class="questline"><span>敵のレベル</span><b id="enemyDanger">Lv.1</b></div><div class="questline"><span>ステージLv</span><b id="stageLevel">Lv.1</b></div><div class="questline"><span>ボスへの進捗</span><b id="stageProgress">0 / 10体</b></div><div class="questline"><span>ステージボス</span><b id="stageBoss">討伐準備中</b></div><div class="questline"><span>今いる地域</span><span class="small" id="bossLabel">はじまりの草原</span></div><div class="questline"><span>生存時間</span><b id="survivalTime">00:00</b></div><div class="questline"><span>目標</span><b>できるだけ生き残る</b></div></section>
- <section class="panel"><h3>PARTY / キャラクター</h3><div class="hero-card"><div class="hero-portrait"><img id="heroIcon" src="images/heroIcon.png" alt="選択中のキャラクター"/></div><div><div class="hero-name" id="heroName">ガオ</div><div class="lvl-badge" id="levelBadge">Lv.1</div><div class="hero-job" id="heroJob">爪で近くの敵を攻撃</div></div></div><div class="xp-track"><div id="xpFill"></div></div><div class="xp-label" id="xpLabel">XP 0 / 70</div><div class="effect-info" id="fxInfo">今の攻撃：ひっかき</div><div class="special-info">★ 星のしずく：<b id="specialCount">0 / 2</b><div class="special-hint">レアアイテムで必殺技を使用可能</div></div><button id="switchBtn" class="switch" style="margin-top:12px">ロジに交代</button><div class="skill"><span>ATTACK</span><b id="skillName">フレイムクロー</b></div></section>
+ <section class="panel"><h3>PARTY / キャラクター</h3><div class="hero-card"><div class="hero-portrait"><img id="heroIcon" src="heroIcon.png" alt="選択中のキャラクター"/></div><div><div class="hero-name" id="heroName">ガオ</div><div class="lvl-badge" id="levelBadge">Lv.1</div><div class="hero-job" id="heroJob">爪で近くの敵を攻撃</div></div></div><div class="xp-track"><div id="xpFill"></div></div><div class="xp-label" id="xpLabel">XP 0 / 70</div><div class="effect-info" id="fxInfo">今の攻撃：ひっかき</div><div class="special-info">★ 星のしずく：<b id="specialCount">0 / 2</b><div class="special-hint">レアアイテムで必殺技を使用可能</div></div><button id="switchBtn" class="switch" style="margin-top:12px">ロジに交代</button><div class="skill"><span>ATTACK</span><b id="skillName">フレイムクロー</b></div></section>
  <section class="panel help"><h3>CONTROLS / 操作</h3><div class="help-row"><span>移動</span><span><span class="key">W A S D</span> / <span class="key">↑↓←→</span></span></div><div class="help-row"><span>通常攻撃</span><span class="key">自動</span></div><div class="help-row"><span>必殺技</span><span class="key">X</span></div><div class="help-row"><span>ガオ / ロジ交代</span><span class="key">C</span></div><div class="help-row"><span>一時停止</span><span class="key">P</span></div></section></aside></div>
 <div class="instructions"><span class="desktop-tip">パソコンではキーボードで操作できます。 </span>スマホは画面をドラッグして360°移動、通常攻撃は自動、右で必殺技・交代。<br>ボスを倒すとステージLv上昇。星のしずくは低確率で出現します。</div>
 </div>
@@ -401,10 +401,10 @@ body.game-live .hud-notice{pointer-events:none}
   const ctx = canvas.getContext('2d');
   const $ = id => document.getElementById(id);
   const spritePaths = {
-    gaoAttack: 'images/gaoAttack.png',
-    rojiAttack: 'images/rojiAttack.png',
-    gaoWalk: 'images/gaoWalk.png',
-    rojiWalk: 'images/rojiWalk.png'
+    gaoAttack: 'gaoAttack.png',
+    rojiAttack: 'rojiAttack.png',
+    gaoWalk: 'gaoWalk.png',
+    rojiWalk: 'rojiWalk.png'
   };
   const LEVEL_XP=[0,70,175,315,490,700];
   const ZONE_NAMES=['はじまりの草原','木漏れ日の森','深緑の小径','蒼い苔の谷','星降る高原','月影の森','霧の山道','果てなき原生林'];
